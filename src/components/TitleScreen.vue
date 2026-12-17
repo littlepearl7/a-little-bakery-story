@@ -2,18 +2,31 @@
 import { computed, onMounted, ref } from 'vue';
 import {
   autoSaveText, exportSaveText, hasSave, importSaveText, inspectSaveText, load, loadManualSave, MANUAL_SAVE_SLOTS, state,
-  manualSaveText, reset, saveManual,
+  manualSaveText, reset, saveManual, save,
 } from '../store';
 import {
   cloudSaveAvailable, createRecoveryCode, previewCloudSave, putCloudSave, readCloudSave,
 } from '../cloudSave';
 import { art } from '../data';
+import { DEFAULT_PROFILE, normalizeProfile, displayText } from '../profile';
 import CodexPage from '../pages/CodexPage.vue';
+import ShopSign from './ShopSign.vue';
 
 const props = defineProps({ inGame: { type: Boolean, default: false } });
 const emit = defineEmits(['enter', 'close', 'title', 'collection']);
 const screen = ref(props.inGame ? 'settings' : 'cover');
 const confirmNew = ref(false);
+const draft = ref({ ...DEFAULT_PROFILE });
+function editName() { draft.value = { ...state.profile }; screen.value = 'name'; }
+function saveProfile() { save(); }
+function openName() { confirmNew.value = false; draft.value = { ...DEFAULT_PROFILE, nickname: '' }; screen.value = 'name'; }
+function saveName() {
+  if (!draft.value.surname.trim() || !draft.value.givenName.trim()) return;
+  const value = normalizeProfile(draft.value);
+  if (props.inGame) { state.profile = value; saveProfile(); screen.value = 'settings'; return; }
+  if (!load()) loadManualSave(false);
+  reset(); state.profile = value; saveProfile(); confirmNew.value = false; startPlay({ fresh: true });
+}
 const pendingLocal = ref(null);
 const pendingManualWrite = ref(null);
 const pendingCloud = ref(null);
@@ -66,11 +79,7 @@ function newGame() {
     confirmNew.value = true;
     return;
   }
-  if (!load()) loadManualSave(false);
-  reset();
-  state.storyChoices = {};
-  confirmNew.value = false;
-  startPlay({ fresh: true });
+  openName();
 }
 
 function readManual(slot) {
@@ -248,11 +257,13 @@ function back() {
   pendingLocal.value = null;
   pendingCloud.value = null;
   feedback.value = '';
+  if (screen.value === 'name' && props.inGame) { screen.value = 'settings'; return; }
   if (props.inGame) emit('close');
   else screen.value = 'menu';
 }
 
 function leaveSettings() {
+  if (screen.value === 'name' && props.inGame) { screen.value = 'settings'; return; }
   if (props.inGame) emit('close');
   else screen.value = 'menu';
 }
@@ -273,7 +284,8 @@ function leaveSettings() {
         @keydown.enter="screen === 'cover' && (screen = 'menu')"
         @keydown.space.prevent="screen === 'cover' && (screen = 'menu')"
       >
-        <img :src="art(screen === 'cover' ? 'cover.webp' : 'cover-options.webp')" :alt="screen === 'cover' ? '林记烘焙游戏封面' : '林记烘焙主菜单'" />
+        <img :src="art(screen === 'cover' ? 'cover-personal.webp' : 'cover-options-personal.webp')" :alt="screen === 'cover' ? '林记烘焙游戏封面' : '林记烘焙主菜单'" />
+        <ShopSign />
         <div v-if="screen === 'cover'" class="title-prompt">点击任意位置开始游戏</div>
         <template v-else>
           <button class="title-hit title-hit-continue" type="button" :disabled="!hasAutosave" aria-label="继续游戏" @click="continueGame"></button>
@@ -286,6 +298,20 @@ function leaveSettings() {
       </div>
     </Transition>
 
+    <div v-if="screen === 'name'" class="title-panel-mask">
+      <section class="title-panel">
+        <header class="title-panel-head"><button class="title-back" @click="back">← 返回</button><h1>你的名字</h1></header>
+        <div class="title-panel-body save-group">
+          <label>姓氏 <input v-model="draft.surname" maxlength="4" placeholder="林"></label>
+          <label>名字 <input v-model="draft.givenName" maxlength="6" placeholder="念"></label>
+          <label>昵称 <input v-model="draft.nickname" maxlength="8" placeholder="留空自动生成"></label>
+          <p>{{ normalizeProfile(draft).surname + normalizeProfile(draft).givenName }} · {{ normalizeProfile(draft).nickname }}</p>
+          <p>{{ normalizeProfile(draft).surname }}暖 · {{ normalizeProfile(draft).surname }}记烘焙</p>
+          <p>{{ displayText('林暖：念念，今天也一起加油。', normalizeProfile(draft)) }}</p>
+          <button class="save-action primary" :disabled="!draft.surname.trim() || !draft.givenName.trim()" @click="saveName">确认名字</button>
+        </div>
+      </section>
+    </div>
     <div v-if="screen === 'collection'" class="title-collection">
       <header><h1>查看收集</h1><button class="title-back" type="button" @click="screen = 'menu'">返回主菜单</button></header>
       <div class="title-collection-body"><CodexPage initial-segment="collection" /></div>
@@ -299,6 +325,7 @@ function leaveSettings() {
           <button v-if="!inGame" class="title-back" type="button" @click="leaveSettings">主菜单</button>
         </header>
         <div class="title-panel-body">
+          <button v-if="screen === 'settings' && inGame" class="save-action" @click="editName()">修改姓名与昵称</button>
           <div v-if="screen === 'load'" class="save-group">
             <h2>本地存档</h2>
             <p class="save-note">自动存档随经营进度保存；三个手动槽位可分别保留不同进度。</p>

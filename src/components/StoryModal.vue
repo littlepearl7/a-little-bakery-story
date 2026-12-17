@@ -3,8 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { state, finishEvent, applyChoice, save } from '../store';
 import { resolveBeats } from '../story';
 import { BG, SPRITE, bgSrcOf, cgOf, faceOfName, sceneKey, sceneKeyOfEvent, spriteOf, spriteReady, wearOf } from '../vn';
+import { displayText } from '../profile';
 import { appendPhoneMessage, phoneConversationId, storyPhoneMessageId } from '../phone';
 import PhonePage from '../pages/PhonePage.vue';
+import ShopSign from './ShopSign.vue';
 
 const props = defineProps({ ev: { type: Object, required: true } });
 const emit = defineEmits(['done', 'guide-target']);
@@ -42,7 +44,7 @@ const isMapGuide = computed(() =>
   ['EVT_TUTORIAL_START', 'EVT_TUTORIAL_FRONT', 'EVT_TUTORIAL_KITCHEN', 'EVT_TUTORIAL_STREET', 'EVT_TUTORIAL_PHONE'].includes(props.ev.id)
 );
 const guideSpeaker = computed(() => (isSay.value ? cur.value.who : ''));
-const text = computed(() => (cur.value && cur.value.text) || '');
+const text = computed(() => displayText((cur.value && cur.value.text) || ''));
 const guideTarget = computed(() => {
   if (!isMapGuide.value) return '';
   if (props.ev.id === 'EVT_TUTORIAL_PHONE') return '';
@@ -146,7 +148,8 @@ const bgKey = computed(() => {
   return baseKey.value;
 });
 const bg = computed(() => BG[bgKey.value] || BG.shop);
-const bgSrc = computed(() => bgSrcOf(bg.value));
+const bgSrc = computed(() => bgKey.value === 'shop' ? artShopBackground.value : bgSrcOf(bg.value));
+const artShopBackground = computed(() => bgSrcOf({ img: 'bg-shop-personal.webp' }));
 /** 店里穿围裙、出门换便装 */
 const wear = computed(() => wearOf(bgKey.value));
 function wearFor(who) {
@@ -299,7 +302,7 @@ function openStoryPhoneMessage(index) {
 
 watch([() => props.ev.id, () => idx.value], () => {
   if (list.value[idx.value]?.t === 'phoneMessage') openStoryPhoneMessage(idx.value);
-}, { flush: 'post' });
+}, { flush: 'post', immediate: true });
 
 function returnFromStoryPhone() {
   if (!phoneConversationOpen.value) return;
@@ -312,7 +315,7 @@ function returnFromStoryPhone() {
   if (!nextBeat || ['scene', 'cg', 'cgend', 'act', 'choice'].includes(nextBeat.t)) {
     phoneConversationOpen.value = false;
     activeStoryMessageId.value = '';
-    idx.value = nextBeat?.t === 'cg' ? next : nextIndex(next);
+    idx.value = next;
     return;
   }
   idx.value = next;
@@ -394,7 +397,7 @@ function choose(opt, i) {
 }
 
 function skipAhead() {
-  if (phoneConversationOpen.value) return;
+  if (phoneConversationOpen.value || atChoice.value) return;
   for (let i = idx.value + 1; i < list.value.length; i++) {
     if (list.value[i].t === 'choice') {
       recordSkippedMessages(idx.value + 1, i - 1);
@@ -421,10 +424,8 @@ function toggleAuto() {
   clearInterval(autoTimer);
   if (!auto.value) return;
   autoTimer = setInterval(() => {
-    if (finished.value) {
-      close();
-      return;
-    }
+    if (atChoice.value) { clearInterval(autoTimer); auto.value = false; return; }
+    if (finished.value) { close(); return; }
     if (atChoice.value) {
       clearInterval(autoTimer);
       auto.value = false;
@@ -450,6 +451,7 @@ onUnmounted(() => {
       <!-- 背景 -->
       <div v-if="!isMapGuide" class="vn-bg" :style="{ background: bg.css }">
         <img v-if="bgSrc" :src="bgSrc" alt="" class="vn-bg-img" />
+        <ShopSign v-if="bgKey === 'shop' && bgSrc" variant="interior" />
         <div class="vn-veil"></div>
       </div>
 
@@ -489,7 +491,7 @@ onUnmounted(() => {
 
       <!-- 选项 -->
       <div v-if="atChoice" class="vn-choice">
-        <div class="vn-ask">{{ cur.prompt }}</div>
+        <div class="vn-ask">{{ displayText(cur.prompt) }}</div>
         <button
           v-for="(o, i) in cur.options"
           :key="i"
@@ -497,7 +499,7 @@ onUnmounted(() => {
           class="vn-opt"
           @click.stop="choose(o, i)"
         >
-          <span class="t">{{ o.label }}</span>
+          <span class="t">{{ displayText(o.label) }}</span>
         </button>
         <p v-if="cur.note" class="vn-note">{{ cur.note }}</p>
       </div>
@@ -506,12 +508,12 @@ onUnmounted(() => {
       <div v-else class="vn-box" :class="{ nar: isNar, 'vn-guide-box': isMapGuide }" :style="isMapGuide ? guideBoxStyle : undefined" @click="advanceFromBox" @pointerdown="startHoldFastForward" @pointerup="stopHoldFastForward" @pointercancel="stopHoldFastForward" @contextmenu.prevent>
         <div v-if="isMapGuide && isSay" class="guide-speaker">
           <img v-if="faceOfName(guideSpeaker)" :src="faceOfName(guideSpeaker)" alt="" />
-          <span>{{ guideSpeaker }}</span>
+          <span>{{ displayText(guideSpeaker) }}</span>
           <small>带你认地图</small>
         </div>
         <div class="vn-name" v-if="isSay && !isMapGuide">
           <img v-if="faceOfName(cur.who)" :src="faceOfName(cur.who)" alt="" />
-          <span>{{ cur.who }}</span>
+          <span>{{ displayText(cur.who) }}</span>
           <em v-if="cur.emo && cur.emo !== '视角'">{{ cur.emo }}</em>
         </div>
         <div class="vn-text">{{ shown }}<span v-if="typing" class="caret"></span></div>

@@ -5,6 +5,7 @@ import { state, save, takeOrder, displayProductName, seasonalEvent, sceneAvailab
 import { STORY } from '../story';
 import { faceOfName } from '../vn';
 import { appendPhoneMessage } from '../phone';
+import { displayText } from '../profile';
 
 const props = defineProps({
   tutorial: { type: Boolean, default: false },
@@ -18,7 +19,7 @@ const sections = [
   ['orders', '订单详情'], ['calendar', '日历'], ['collections', '收藏'], ['finance', '经营数据'],
 ];
 const GUIDE_STEPS = [
-  { tab: 'messages', text: '先看看苏晴发来的祝贺。以后收到的剧情短信也会保存在这里，点联系人就能回看。' },
+  { tab: 'messages', text: '先看看苏栀心发来的祝贺。以后收到的剧情短信也会保存在这里，点联系人就能回看。' },
   { tab: 'people', text: '人物页只会显示你已经认识的人。点开人物卡，可以查看资料和与对方的聊天。' },
   { tab: 'notices', text: '通知会提醒你新订单、活动和材料情况。点开提醒可以查看详情。' },
   { tab: 'online', text: '线上接单会列出远处客人下的订单。接单后，要备好对应蛋糕再按时交付。' },
@@ -39,7 +40,7 @@ const regularPeople = [
 const unlockedPeople = computed(() => {
   const people = [{ id: 'mom', name: '林暖', detail: '妈妈 · 林记前任店主', summary: `家庭默契 ${Math.round(state.momBond)}。在店里和妈妈聊聊，可以听到她的经营建议。`, avatar: faceOfName('林暖') }];
   if (state.played.includes('EVT_PROLOGUE_01') || state.phoneMessages.some((message) => message.contactId === 'sura')) {
-    people.push({ id: 'sura', name: '苏晴', detail: '高中好友 · 摄影师', summary: `本月互动${state.sqchatMonth === state.month ? '已完成' : '尚未完成'}。公园和河边藏着更多共同回忆。`, avatar: faceOfName('苏晴') });
+    people.push({ id: 'sura', name: '苏栀心', detail: '高中好友 · 摄影师', summary: `本月互动${state.sqchatMonth === state.month ? '已完成' : '尚未完成'}。公园和河边藏着更多共同回忆。`, avatar: faceOfName('苏栀心') });
   }
   PARTNERS.filter((person) => state.staff.includes(person.id)).forEach((person) => people.push({
     id: person.id, name: person.name, detail: person.role, summary: `信赖 ${Math.round(state.partnerTrust[person.id] || 0)} · 专业 ${Math.round(state.partnerSkill[person.id] || 0)}`, avatar: faceOfName(person.name),
@@ -207,7 +208,7 @@ function formatStatus(order) {
   <Teleport to="body">
   <div class="phone-mask" @click.self="closePhone">
     <section class="phone-body" role="dialog" aria-label="林念的手机">
-      <header class="phone-top"><div><span>QIYUN · 林念的手机</span><h2>{{ storyMessage ? '剧情消息' : selectedPerson ? selectedPerson.name : '今天想做点什么？' }}</h2></div><button type="button" :aria-label="storyMessage ? '继续剧情' : '关闭手机'" @click="closePhone">{{ storyMessage ? '›' : '✕' }}</button></header>
+      <header class="phone-top"><div><span>QIYUN · {{ displayText('林念') }}的手机</span><h2>{{ storyMessage ? '剧情消息' : selectedPerson ? displayText(selectedPerson.name) : '今天想做点什么？' }}</h2></div><button type="button" :aria-label="storyMessage ? '继续剧情' : '关闭手机'" @click="closePhone">{{ storyMessage ? '›' : '✕' }}</button></header>
       <nav v-if="!storyMessage" class="phone-tabs" aria-label="手机功能">
         <button v-for="item in sections" :key="item[0]" :data-tab-id="item[0]" type="button" :class="{ active: tab === item[0] }" @click="selectSection(item[0])">{{ item[1] }}<i v-if="item[0] === 'notices' && pendingAlerts.length">{{ pendingAlerts.length }}</i><i v-if="item[0] === 'messages' && state.phoneMessages.filter((message) => !message.read).length">{{ state.phoneMessages.filter((message) => !message.read).length }}</i></button>
       </nav>
@@ -219,7 +220,7 @@ function formatStatus(order) {
             <button class="phone-back" type="button" @click="selectedContactId = ''">‹ 返回消息列表</button>
             <div class="chat-heading"><img v-if="selectedPerson.avatar" :src="selectedPerson.avatar" :alt="selectedPerson.name" /><div><strong>{{ selectedPerson.name }}</strong><small>{{ selectedPerson.detail }}</small></div></div>
             <div v-if="!conversationMessages.length" class="phone-empty">暂无消息</div>
-            <div v-for="message in conversationMessages" :key="message.id" class="chat-row" :class="{ sent: message.sender === 'player' }"><small>{{ message.sender === 'player' ? '林念' : selectedPerson.name }}</small><div class="chat-bubble">{{ message.text }}</div></div>
+            <div v-for="message in conversationMessages" :key="message.id" class="chat-row" :class="{ sent: message.sender === 'player' }"><small>{{ message.sender === 'player' ? displayText('林念') : displayText(selectedPerson.name) }}</small><div class="chat-bubble">{{ displayText(message.text) }}</div></div>
           </template>
           <template v-else>
             <h3>消息</h3><p v-if="!inboxRows.length" class="phone-empty">暂无消息</p>
@@ -235,7 +236,7 @@ function formatStatus(order) {
           <article v-for="person in unlockedPeople" :key="person.id" class="phone-card person-card">
             <img v-if="person.avatar" :src="person.avatar" :alt="person.name" />
             <div class="person-copy"><strong>{{ person.name }} · {{ person.detail }}</strong><p>{{ person.summary }}</p><small v-if="['granny','uncle','xiaoman'].includes(person.id)">已读常客故事 {{ customerStoryRead(person.name) }} / {{ customerStoryCount(person.name) }}</small></div>
-            <div class="person-actions"><button type="button" @click="openConversation(person.id)">打开对话</button><button v-if="person.id === 'mom'" type="button" @click="go('shop')">回林记烘焙</button><button v-else-if="person.id === 'sura'" type="button" @click="go('park')">去公园</button><button v-else-if="person.id === 'zhiqiu'" type="button" @click="go('cafe')">去秋屿咖啡</button></div>
+            <div class="person-actions"><button type="button" @click="openConversation(person.id)">打开对话</button><button v-if="person.id === 'mom'" type="button" @click="go('shop')">回{{ displayText('林记烘焙') }}</button><button v-else-if="person.id === 'sura'" type="button" @click="go('park')">去公园</button><button v-else-if="person.id === 'zhiqiu'" type="button" @click="go('cafe')">去秋屿咖啡</button></div>
           </article>
         </template>
 
@@ -263,7 +264,7 @@ function formatStatus(order) {
           <h3>收藏 · 旅行与回忆</h3><div class="phone-stats"><span>风景 {{ state.scenePhotos.length }}</span><span>河岸故事 {{ state.sceneEvents.length }}/5</span><span>设计 {{ state.designWorks.length }}</span></div>
           <h3>风景相册</h3><p v-if="!state.scenePhotos.length" class="phone-empty">公园和河边可以拍摄第一张风景照。</p>
           <div v-for="photo in [...state.scenePhotos].reverse()" :key="photo.id" class="phone-entry">📷 {{ photo.title }} · 第{{ photo.month }}月</div>
-          <h3>苏晴的河岸回忆</h3><div v-for="id in state.sceneEvents" :key="id" class="phone-entry">♡ {{ ({walk:'第一次散步',lost:'遗失的物品',rain:'雨天的小插曲',festival:'河岸灯会',bridge:'旧桥边的回忆'})[id] }}</div>
+          <h3>{{ displayText('苏栀心') }}的河岸回忆</h3><div v-for="id in state.sceneEvents" :key="id" class="phone-entry">♡ {{ ({walk:'第一次散步',lost:'遗失的物品',rain:'雨天的小插曲',festival:'河岸灯会',bridge:'旧桥边的回忆'})[id] }}</div>
           <h3>研发与活动记录</h3><div class="phone-entry">已掌握 {{ state.unlocked.length }} 款蛋糕配方 · 制作记录 {{ state.bakingRecords.length }}</div><div class="phone-entry">市集 {{ state.activityRecords.market.length }} 次 · 秋屿联名 {{ state.activityRecords.cafe.length }} 次</div>
           <button v-if="!tutorial && !storyMessage" class="phone-primary" @click="emit('close'); emit('open-panel', 'codex')">查看完整图鉴 / CG / 结局收藏</button>
         </template>
@@ -285,15 +286,15 @@ function formatStatus(order) {
       </main>
       <footer v-if="storyMessage" class="phone-story-foot">
         <div v-if="storyBeat?.t === 'say'" class="phone-story-speaker"><img v-if="faceOfName(storyBeat.who)" :src="faceOfName(storyBeat.who)" alt="" /><strong>{{ storyBeat.who }}</strong></div>
-        <p v-if="storyBeat && storyBeat.t !== 'phoneMessage'">{{ storyBeat.text }}</p>
+        <p v-if="storyBeat && storyBeat.t !== 'phoneMessage'">{{ displayText(storyBeat.text) }}</p>
         <p v-else-if="!storyBeat">手机收到了一条新消息。</p>
         <button type="button" aria-label="继续剧情" @click="emit('story-message-done')">继续</button>
       </footer>
       <footer v-if="tutorial" class="phone-guide-foot">
-        <div class="phone-guide-copy"><img v-if="faceOfName('林暖')" :src="faceOfName('林暖')" alt="林暖" /><div><strong>林暖 · {{ sections.find((item) => item[0] === GUIDE_STEPS[tutorialProgress]?.tab)?.[1] || '手机讲解' }}</strong><p>{{ guideText }}</p></div></div>
+        <div class="phone-guide-copy"><img v-if="faceOfName('林暖')" :src="faceOfName('林暖')" alt="林暖" /><div><strong>{{ displayText('林暖') }} · {{ sections.find((item) => item[0] === GUIDE_STEPS[tutorialProgress]?.tab)?.[1] || '手机讲解' }}</strong><p>{{ guideText }}</p></div></div>
         <button type="button" @click="advanceTutorial">{{ tutorialProgress >= GUIDE_STEPS.length - 1 ? '完成讲解' : '下一项' }}</button>
       </footer>
-      <footer v-else-if="!storyMessage" class="phone-foot"><span>林记烘焙 · 让每一天都有一点甜</span><button @click="closePhone">返回游戏</button></footer>
+      <footer v-else-if="!storyMessage" class="phone-foot"><span>{{ displayText('林记烘焙') }} · 让每一天都有一点甜</span><button @click="closePhone">返回游戏</button></footer>
     </section>
   </div>
   </Teleport>

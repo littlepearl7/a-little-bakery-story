@@ -1,4 +1,5 @@
 <script setup>
+import { displayText } from '../profile';
 import { computed, ref } from 'vue';
 import { save, state } from '../store';
 
@@ -47,7 +48,7 @@ function inspectPhone(tab) {
 <template>
   <div class="practice-mask">
     <section class="practice-card" role="dialog" aria-modal="true" :aria-label="config.title">
-      <div class="practice-banner"><span>林暖带你认识 · {{ config.image }}</span></div>
+      <div class="practice-banner"><span>{{ displayText('林暖') }}带你认识 · {{ config.image }}</span></div>
       <h1>{{ config.title }}</h1>
       <p class="hint">{{ config.hint }}</p>
 
@@ -55,7 +56,7 @@ function inspectPhone(tab) {
         <div class="practice-task">{{ task[Math.min(progress, task.length - 1)] }} 点开页面后，按下方按钮继续。</div>
         <div class="phone-mock">
           <nav><button v-for="tab in phoneTabs" :key="tab" type="button" :class="{ active: phoneTab === tab }" @click="inspectPhone(tab)">{{ tab }}</button></nav>
-          <div class="phone-content">{{ phoneTab === '订单' ? '练习订单 LJ-TEST · 原味奶油蛋糕 × 2' : phoneTab === '日历' ? '明天：准备营业日' : phoneTab === '收藏' ? '这里会保存图鉴、剧情和照片' : '欢迎来到林记烘焙，记得查看当天安排。' }}</div>
+          <div class="phone-content">{{ phoneTab === '订单' ? '练习订单 LJ-TEST · 原味奶油蛋糕 × 2' : phoneTab === '日历' ? '明天：准备营业日' : phoneTab === '收藏' ? '这里会保存图鉴、剧情和照片' : displayText('欢迎来到林记烘焙，记得查看当天安排。') }}</div>
         </div>
         <div class="practice-progress">练习 {{ Math.min(progress + 1, task.length) }} / {{ task.length }}</div>
         <button class="practice-action practice-next" type="button" @click="next">{{ progress + 1 >= task.length ? '完成手机练习' : '继续练习 →' }}</button>

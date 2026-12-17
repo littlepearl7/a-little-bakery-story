@@ -2,10 +2,19 @@
 import { computed, ref } from 'vue';
 import { PRODUCTS, RECIPE_INGREDIENTS, art, artStatus } from '../../data';
 import { RESEARCH_TASKS, FLAVOR_DIRECTIONS, RATIO_LEVELS, DECORATION_LEVELS, recipeOptions } from '../../lab';
-import { state, availableProducts, beginRecipeWorkshopTrial, publishResearch, discardResearchTrial, nameResearchedRecipe, displayProductName } from '../../store';
+import { state, availableProducts, beginRecipeWorkshopTrial, publishResearch, discardResearchTrial, nameResearchedRecipe, displayProductName, improveProduct } from '../../store';
 import MiniShell from './MiniShell.vue';
 
 const emit = defineEmits(['exit']);
+import { improvementFor } from '../../lab';
+const improving = ref('plain');
+const improvement = computed(() => improvementFor(improving.value));
+const eligible = computed(() => PRODUCTS.filter(p => state.unlocked.includes(p.id) && (state.levels[p.id] || 1) < 5));
+function improve(i) {
+  const r = improveProduct(improving.value, i);
+  message.value = r.message;
+  if (r.ok && (state.levels[improving.value] || 1) >= 5) improving.value = eligible.value[0]?.id || '';
+}
 const phase = ref('intro');
 const selected = ref('');
 const cakeBase = ref('戚风');
@@ -38,7 +47,7 @@ function openTarget(id) {
 function toggle(id) { ingredients.value=ingredients.value.includes(id)? ingredients.value.filter(x=>x!==id):[...ingredients.value,id]; }
 function experiment() {
   if (!ingredients.value.length) return message.value='请至少选择一种特色原料。';
-  const r = beginRecipeWorkshopTrial({ productId:selected.value, type:selected.value==='signature'?'signature':undefined, ingredients:ingredients.value, base:cakeBase.value, cream:cream.value, direction:direction.value, ratio:ratio.value, process:process.value, decoration:decoration.value, sugar:direction.value, filling:ratio.value, garnish:process.value });
+  const r = beginRecipeWorkshopTrial({ productId:selected.value, type:selected.value==='signature'?'signature':undefined, ingredients:ingredients.value, base:cakeBase.value, cream:cream.value, direction:direction.value, ratio:ratio.value, process:process.value, decoration:decoration.value, sugar:ratio.value, filling:process.value, garnish:decoration.value });
   if (!r.ok) return message.value=r.message;
   result.value={...state.labPending};
   phase.value='result';
@@ -74,13 +83,25 @@ const unlockedCount=computed(()=>availableProducts.value.length);
         <p class="game-lead">选择研发目标，在配方本里组合蛋糕胚、奶油、风味材料和装饰，反复试做。实验真正消耗食材与行动力，成功后永久解锁商品。</p>
         <div class="game-stats"><span>研发行动力 {{ state.ap }}</span><span>已收藏 {{ unlockedCount }} / {{ PRODUCTS.length }}</span></div>
         <button v-if="state.labPending" class="game-btn primary" type="button" style="width:100%;margin:10px 0" @click="resume">继续上次试吃（{{ state.labPending.score }} 分）</button>
-        <div class="game-section">可研发目标及解锁时间</div>
+        <div class="game-section">配方改良</div>
+        <select v-model="improving" class="game-number"><option v-for="p in eligible" :key="p.id" :value="p.id">{{ p.name }} · Lv{{ state.levels[p.id] || 1 }}</option></select>
+        <template v-if="eligible.some(p => p.id === improving) && improvement">
+          <p class="game-lead">{{ improvement.question }}</p>
+          <button v-for="(o,i) in improvement.options" :key="i" class="game-btn" style="display:block;width:100%;margin:6px 0" @click="improve(i)">{{ o }}</button>
+        </template>
+        <div class="game-section">新品研发 · 可研发目标及解锁时间</div>
         <div class="game-grid two"><button v-for="p in targets" :key="p.id" type="button" class="game-btn game-tile" :disabled="p.month>state.month || !!state.labPending" @click="openTarget(p.id)"><img v-if="cakeArt(p.id)" :src="cakeArt(p.id)" alt=""><span>{{p.name}}</span><small>{{p.month>state.month?`第 ${p.month} 月开放`:'可开始试做'}}</small></button></div>
       </div>
 
       <div v-if="phase==='compose'" class="game-card">
         <h3 class="game-title">{{ target?.name }} · 配方本</h3>
         <p class="game-lead">研发主题：{{ task?.theme }}<br>提示：{{ task?.focus }}</p>
+        <template v-if="selected === 'signature'">
+          <div class="game-section">甜栗的糖量</div><div class="game-grid"><button v-for="(v,i) in ['少糖','标准糖量','多糖']" :key="i" class="game-btn" :class="{selected:ratio===i}" @click="ratio=i">{{ v }}</button></div>
+          <div class="game-section">桂花冻处理</div><div class="game-grid"><button v-for="(v,i) in ['趁热拌入栗泥','冷却后独立夹层','趁热浸入戚风胚']" :key="i" class="game-btn" :class="{selected:process===i}" @click="process=i">{{ v }}</button></div>
+          <div class="game-section">金桂点缀</div><div class="game-grid"><button v-for="(v,i) in ['烘烤前撒','拌入奶油','装盒前现撒']" :key="i" class="game-btn" :class="{selected:decoration===i}" @click="decoration=i">{{ v }}</button></div>
+        </template>
+        <template v-else>
         <div class="game-section">① 蛋糕胚</div><div class="game-grid four"><button v-for="v in ['原味','巧克力','抹茶','戚风']" :key="v" class="game-btn" :class="{selected:cakeBase===v}" type="button" @click="cakeBase=v">{{ v }}</button></div>
         <div class="game-section">② 奶油与夹心</div><div class="game-grid two"><button v-for="v in ['鲜奶油','巧克力奶油','栗子泥','芝士']" :key="v" class="game-btn" :class="{selected:cream===v}" type="button" @click="cream=v">{{ v }}</button></div>
         <div class="game-section">③ 水果与风味 · 可多选</div><div class="game-grid two"><button v-for="v in options" :key="v" class="game-btn" :class="{selected:ingredients.includes(v)}" type="button" @click="toggle(v)">{{v}}</button></div>
@@ -88,6 +109,7 @@ const unlockedCount=computed(()=>availableProducts.value.length);
         <div class="game-section">风味方向</div><div class="game-grid"><button v-for="(v,i) in FLAVOR_DIRECTIONS" :key="v" class="game-btn" :class="{selected:direction===i}" type="button" @click="direction=i">{{v}}</button></div>
         <div class="game-section">{{task?.ratioLabel||'主料比例'}}</div><div class="game-grid"><button v-for="(v,i) in RATIO_LEVELS" :key="v" class="game-btn" :class="{selected:ratio===i}" type="button" @click="ratio=i">{{v}}</button></div>
         <div class="game-section">制作工艺</div><div class="game-grid"><button v-for="(v,i) in task?.processes||[]" :key="v" class="game-btn" :class="{selected:process===i}" type="button" @click="process=i">{{v}}</button></div>
+        </template>
         <p class="game-lead">核心原料线索：{{ (RECIPE_INGREDIENTS[selected]||[]).flat().length }} 种 · 实验消耗四分之一配方材料与 1 点行动力。</p>
         <button class="game-btn primary" style="width:100%" type="button" @click="experiment">开始试做 · 查看品鉴</button>
       </div>

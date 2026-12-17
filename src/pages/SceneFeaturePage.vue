@@ -1,4 +1,5 @@
 <script setup>
+import { displayText } from '../profile';
 import { computed, reactive, ref } from 'vue';
 import { art, INGREDIENTS, DEVICES, CITIES } from '../data';
 import {
@@ -75,7 +76,7 @@ function saveDesign() {
     </template>
 
     <template v-else-if="section === 'studio'">
-      <p class="feature-help">完成一套蛋糕与包装视觉方案，需要行动力和装饰料，可为林记积累品牌经验。</p>
+      <p class="feature-help">完成一套蛋糕与包装视觉方案，需要行动力和装饰料，可为{{ displayText('林记') }}积累品牌经验。</p>
       <label class="feature-select">蛋糕造型<select v-model="design.shape"><option>圆形</option><option>方形</option><option>双层</option><option>花环形</option></select></label>
       <label class="feature-select">主体配色<select v-model="design.color"><option>奶油白</option><option>樱花粉</option><option>抹茶绿</option><option>巧克力棕</option></select></label>
       <label class="feature-select">表面装饰<select v-model="design.decoration"><option>草莓与花朵</option><option>巧克力碎</option><option>坚果与焦糖</option><option>季节鲜果</option></select></label>

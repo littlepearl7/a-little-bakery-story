@@ -22,7 +22,7 @@ import { phoneContactId } from './phone';
 
 const NAMES = {
   林念: '林念',
-  苏晴: '苏晴',
+  苏栀心: '苏栀心',
   林暖: '林暖',
   周雨桐: '周雨桐',
   小雨: '周雨桐',
@@ -54,7 +54,7 @@ const NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
 
 /** 行首是已知角色名 + 可选表情 + 少量动作描写 + 冒号 → 台词 */
 const SPEAK_RE =
-  /^(林念|苏晴|林暖|沈知秋|周雨桐|许知遥|唐鸢|叶星河|张奶奶|陈叔|小满|陈奶奶|张叔|李婶|赵叔|沈知夏|许佳宁|沈妍|小雨|知遥|阿鸢|星河|顾客)(?:（([^）]{1,12})）)?([^：:]{0,24})[：:]\s*(.+)$/;
+  /^(林念|苏栀心|林暖|沈知秋|周雨桐|许知遥|唐鸢|叶星河|张奶奶|陈叔|小满|陈奶奶|张叔|李婶|赵叔|沈知夏|许佳宁|沈妍|小雨|知遥|阿鸢|星河|顾客)(?:（([^）]{1,12})）)?([^：:]{0,24})[：:]\s*(.+)$/;
 
 /* ---------------- 条件 ---------------- */
 
@@ -68,7 +68,7 @@ export function evalTest(test, st) {
   if (test.momBond && (st.momBond || 0) < test.momBond) return false;
   if (test.played) {
     for (const key of test.played) {
-      if (!st.played.some((id) => id.indexOf(key) >= 0)) return false;
+      if (!st.played.includes(key)) return false;
     }
   }
   if (test.style) {
@@ -186,13 +186,13 @@ function parseCondText(text) {
 
   const mm = text.match(/M(\d+)/);
   if (mm && /已完成|完成M/.test(text)) {
-    test.played = ['M' + mm[1]];
+    test.played = [{ '11': 'EVT_M11_YUTONG_BOOK', '19': 'EVT_M19_MAIN', '21': 'EVT_M21_MAIN', '25': 'EVT_M25_MAIN', '27': 'EVT_M27_MAIN' }[mm[1]] || ('M' + mm[1])];
     hit = true;
   } else if (/原创配方研发剧情/.test(text)) {
-    test.played = ['M21'];
+    test.played = ['EVT_M21_MAIN'];
     hit = true;
   } else if (/个人作品展/.test(text)) {
-    test.played = ['M25'];
+    test.played = ['EVT_M25_MAIN'];
     hit = true;
   }
 
@@ -211,9 +211,10 @@ function cleanText(s) {
 function pushProse(line, target) {
   const s = line.trim();
   if (!s) return;
+  if (/^(?:---+|<!--.*|\*?\*?【(?:全剧终|系统提示|注意|系统玩法)|第十二章机制)/.test(s)) return;
   if (/^\|/.test(s)) return; // 表格
 
-  // 旁白（含「旁白（苏晴视角）：」）
+  // 旁白（含「旁白（苏栀心视角）：」）
   if (s.startsWith('旁白')) {
     const m = s.match(/^旁白\s*(?:（([^）]*)）)?\s*[：:]\s*(.*)$/);
     target.push({ t: 'nar', who: m && m[1] ? m[1] : '', text: cleanText(m ? m[2] : s) });
@@ -366,6 +367,8 @@ function parseBlock(lines, opts = {}) {
             if (/新游戏开始|开始游戏/.test(v)) meta.kind = 'prologue';
             const t = parseCondText(v);
             if (t) meta.cond = t;
+          } else if (k === '触发时段') {
+            meta.afterClose = /(?:打烊后|闭店后|夜晚|回家途中)/.test(v) && !/(?:至|到).*?(?:打烊后|闭店后)/.test(v);
           }
         });
         continue;
@@ -771,7 +774,7 @@ function parseStory(md) {
       continue;
     }
 
-    /* 附篇二：与苏晴的每月友情互动（每月一段，按月份索引） */
+    /* 附篇二：与苏栀心的每月友情互动（每月一段，按月份索引） */
     if (/^附篇二/.test(chapTitle)) {
       for (const node of chapter.children) {
         const m = node.text.match(/^M(\d+)\s*[｜|]\s*(.+)$/);
@@ -785,7 +788,7 @@ function parseStory(md) {
           id,
           ids: r.meta.ids.length ? r.meta.ids : [id],
           title: m[2],
-          chapter: '与苏晴的每月互动',
+          chapter: '与苏栀心的每月互动',
           month,
           kind: 'friend',
           test: null,
@@ -957,7 +960,7 @@ function parseSideEvents(md, storyline, orderStart) {
   const prefix = storyline === 'mom' ? 'MOM' : 'ZHIQIU';
   const walk = (node) => {
     const text = node.lines.join('\n');
-    const idMatch = text.match(new RegExp('【[^】]*事件ID[：:]\\s*\\x60?(EVT_' + prefix + '_[A-Z0-9_]+)'));
+    const idMatch = text.match(new RegExp('【[^】]*事件ID[：:]\\s*`?(EVT_' + prefix + '_[A-Z0-9_]+)'));
     if (idMatch) {
       const id = idMatch[1];
       const parsed = parseBlock(node.lines, { title: node.text });
@@ -966,7 +969,7 @@ function parseSideEvents(md, storyline, orderStart) {
       const headingTitle = node.text.split(/[｜|]/).pop().trim();
       const bond = source.match(/familyHarmony\s*\+\s*(\d+)/);
       const keepsake = source.match(/(?:解锁|补全)旧物收藏《([^》]+)》/);
-      const trigger = source.match(/(?:插入节点|具体插入节点)[^\n】]*第(\d+)个经营日/);
+      const trigger = source.match(/(?:插入节点|具体插入节点)[^\n】]*?第(\d+)个经营日/);
       const schedule = source.match(/(?:插入节点|具体插入节点)[^\n】]*/);
       const cgNum = source.match(/(?:母女)?CG\s*(\d+)/);
       const bondGate = source.match(/familyHarmony\s*[≥>=]+\s*(\d+)/);
@@ -1036,7 +1039,7 @@ function parseCustomerEvents(md, orderStart) {
         const parsed = parseBlock(node.lines, { title: node.text });
         const source = node.text + '\n' + text;
         const month = source.match(/M(\d+)/);
-        const trigger = source.match(/(?:插入节点|具体插入节点)[^\n】]*第(\d+)个经营日/);
+        const trigger = source.match(/(?:插入节点|具体插入节点)[^\n】]*?第(\d+)个经营日/);
         const heading = node.text.replace(/^\d+\.\s*/, '').split(/[｜|]/).pop().trim();
         const titled = heading.match(/《([^》]+)》/);
         const title = titled ? titled[1] : heading.replace(/^M\d+\s*/, '').replace(/^共同剧情[：:]?\s*/, '').replace(/[（(].*/, '').trim();

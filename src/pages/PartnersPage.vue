@@ -1,4 +1,5 @@
 <script setup>
+import { displayText } from '../profile';
 import { computed, ref } from 'vue';
 import { PARTNERS } from '../data';
 import { actionInfo, canAutomateService, setServiceAssignments, state, staffList, doAction } from '../store';
@@ -48,7 +49,7 @@ function action(id, role) {
 <template>
   <div>
     <div class="card card-pad">
-      <div class="between"><div><div class="h2" style="margin:0">林暖</div><div class="small muted">母亲 · 林记上一任经营者</div></div><span class="chip">家庭默契 {{ Math.round(state.momBond) }}</span></div>
+      <div class="between"><div><div class="h2" style="margin:0">{{ displayText('林暖') }}</div><div class="small muted">母亲 · {{ displayText('林记') }}上一任经营者</div></div><span class="chip">家庭默契 {{ Math.round(state.momBond) }}</span></div>
       <p class="small muted" style="margin:7px 0 0">她每天提供 60 点免费产能。和妈妈的互动在店内进行。</p>
     </div>
 
@@ -71,7 +72,7 @@ function action(id, role) {
           </template>
           <template v-else>
             <strong>未解锁</strong>
-            <div class="small muted">继续经营，等待伙伴加入林记。</div>
+            <div class="small muted">继续经营，等待伙伴加入{{ displayText('林记') }}。</div>
           </template>
         </div>
       </article>

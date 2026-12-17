@@ -1,4 +1,5 @@
 <script setup>
+import { displayText } from '../profile';
 import { computed, ref } from 'vue';
 import { PRODUCTS, productById } from '../data';
 import { STORY } from '../story';
@@ -170,7 +171,7 @@ function stageLabel(report) {
   <section class="lab">
     <header class="lab-head">
       <div>
-        <div class="lab-title">林记烘焙实验室</div>
+        <div class="lab-title">{{ displayText('林记烘焙') }}实验室</div>
         <div class="lab-sub">行动力 {{ state.ap }}/{{ state.maxAp }} · 分类原料 {{ pantryUnits }} 份 · 试做消耗所选蛋糕配方用料的四分之一</div>
       </div>
       <button v-if="page !== 'home' && !state.labPending" class="back" type="button" @click="back">返回</button>

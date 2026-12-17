@@ -1,6 +1,7 @@
 /** 游戏规则 V5：经营日循环、行动力、体力、生产与销售、阶段结算、存档。 */
 
-import { reactive, computed } from 'vue';
+import { reactive, computed, watch } from 'vue';
+import { DEFAULT_PROFILE, setDisplayProfile } from './profile';
 import {
   PRODUCTS, productById, PRICE_TIERS, CITIES, SHOP_LEVELS, PARTNERS, partnerById,
   DECORATIONS, CUSTOMERS, INGREDIENTS, RECIPE_BOM,
@@ -23,6 +24,10 @@ const STAFF_CAPACITY = 40; // 每位伙伴的产能
 export function newState() {
   return {
     v: 10,
+    profile: { ...DEFAULT_PROFILE },
+    staffTalks: {},
+    helperEvents: [],
+    replayedStories: [],
     month: 1,
     day: 1,
     cash: 12000,
@@ -60,6 +65,7 @@ export function newState() {
     dayPhase: 'prep',
     service: null,
     productionMini: null,
+    traditionalCandidate: null,
     productionResult: null,
     bakingRecords: [],
     recipeNames: {},
@@ -145,6 +151,7 @@ export function newState() {
 
 export const state = reactive(newState());
 export const queue = reactive({ events: [] });
+watch(() => state.profile, setDisplayProfile, { deep: true, immediate: true, flush: 'sync' });
 
 /* ---------------- 派生值 ---------------- */
 
@@ -524,6 +531,10 @@ function applySaveData(data) {
       || savedStoryQueue.some((event, index) => (typeof event === 'string' ? event : event?.id) !== storyQueue[index]?.id);
     queue.events.splice(0, queue.events.length, ...storyQueue);
     state.challengeDayIndex = Number(state.challengeDayIndex || 0);
+    state.profile = { ...DEFAULT_PROFILE, ...(data.profile || {}) };
+    state.staffTalks = state.staffTalks || {};
+    if (state.played.includes('EVT_MOM_M35') && !state.momKeepsakes.includes('手写笔记')) state.momKeepsakes.push('手写笔记');
+    if (state.played.includes('EVT_TUTORIAL_END')) { state.tutorialPractice = null; state.tutorialPracticeProgress = 0; }
     const needsChallenge = state.dayPhase === 'prep' && (!state.challenge || state.challengeDayIndex !== state.dayIndex);
     if (needsChallenge) startChallengeForDay();
     const careerBefore = JSON.stringify(state.career);
@@ -617,8 +628,10 @@ export function load() {
 
 export function reset() {
   const career = { ...recordCareer() };
+  const currentProfile = { ...state.profile };
   Object.assign(state, newState());
   state.career = career;
+  state.profile = currentProfile;
   queue.events.length = 0;
   // 开局的基线：现有三款蛋糕不算「本月新品」
   state.monthSnap = {
@@ -695,9 +708,9 @@ export function beginResearchTrial(attempt) {
 /** 把工作台的蛋糕胚/夹心选择也纳入真实试吃分数。 */
 export function beginRecipeWorkshopTrial(attempt) {
   const result = beginResearchTrial(attempt);
-  if (!result.ok || !state.labPending) return result;
+  if (!result.ok || !state.labPending || attempt.productId === 'signature') return result;
   const bases = { taro: '戚风', matcha: '抹茶', mango: '原味', tiramisu: '原味', fig: '戚风', seasonal: '戚风', custom: '戚风', festival: '原味', signature: '戚风' };
-  const creams = { taro: '栗子泥', matcha: '鲜奶油', mango: '鲜奶油', tiramisu: '芝士', fig: '鲜奶油', seasonal: '鲜奶油', custom: '鲜奶油', festival: '巧克力奶油', signature: '栗子泥' };
+  const creams = { taro: '鲜奶油', matcha: '鲜奶油', mango: '鲜奶油', tiramisu: '芝士', fig: '鲜奶油', seasonal: '鲜奶油', custom: '鲜奶油', festival: '巧克力奶油', signature: '栗子泥' };
   const okBase = attempt.base === (bases[attempt.productId] || '戚风');
   const okCream = attempt.cream === (creams[attempt.productId] || '鲜奶油');
   const penalty = (okBase ? 0 : 15) + (okCream ? 0 : 15);
@@ -801,6 +814,7 @@ export function skipCurrentDay() {
   } else if (state.dayPhase !== 'closing') {
     state.dayPhase = 'closing';
   }
+  if (state.service) state.service.formalBusiness = false;
   return closeDay('waste');
 }
 
@@ -981,14 +995,14 @@ export function momStoryInfo() {
   if (event.id === 'EVT_MOM_M36' && !STORY.mom.slice(0, 35).every((item) => state.played.includes(item.id))) {
     return { event: null, note: '先听完前 35 个月的母女故事。' };
   }
-  if (hasHigherPriorityStory()) return { event: null, note: '先看完排在前面的主线或苏晴剧情。' };
+  if (hasHigherPriorityStory()) return { event: null, note: '先看完排在前面的主线或苏栀心剧情。' };
   return { event, note: '播放「' + event.title + '」' };
 }
 
 function zhiQiuPrerequisite(event) {
   const done = (id) => state.played.includes(id);
   const id = event.id;
-  if (id === 'EVT_ZHIQIU_CH01') return state.shopLevel >= 2 && (state.customAtM5 || (state.month >= 11 && state.customOrders > 0));
+  if (id === 'EVT_ZHIQIU_CH01') return state.shopLevel >= 2 && state.customAtM5;
   if (id === 'EVT_ZHIQIU_CH02') return done('EVT_ZHIQIU_CH01') && state.cafeDailyTalks >= 2;
   if (id === 'EVT_ZHIQIU_CH03') return done('EVT_ZHIQIU_CH02') && state.cafeCollab >= 5;
   if (id === 'EVT_ZHIQIU_CH04') return done('EVT_ZHIQIU_CH03') && state.cafeCollab >= 5;
@@ -1018,7 +1032,7 @@ export function zhiQiuStoryInfo() {
   }
   if (next.afterClose) return { event: null, note: '这段故事会在今天打烊后播放。' };
   if (!zhiQiuPrerequisite(next)) return { event: null, note: '这段故事的前置条件还没有完成。' };
-  if (hasHigherPriorityStory()) return { event: null, note: '先看完排在前面的主线、母女或苏晴剧情。' };
+  if (hasHigherPriorityStory()) return { event: null, note: '先看完排在前面的主线、母女或苏栀心剧情。' };
   return { event: next, note: '播放「' + next.title + '」' };
 }
 
@@ -1071,7 +1085,7 @@ export function actionInfo(id) {
       const used = event && state.played.includes(event.id);
       const available = !!event;
       return {
-        name: '与苏晴互动', ap: state.sqchatMonth === state.month && !used ? 0 : 1, cost: 0,
+        name: '与苏栀心互动', ap: state.sqchatMonth === state.month && !used ? 0 : 1, cost: 0,
         note: used ? '这个月已经聊过了' : queued ? '本月剧情正在等待播放' : state.sqchatMonth === state.month ? '继续播放本月互动剧情' : available ? '本月专属相处剧情' : '本月没有新的互动剧情',
         disabled: used || queued || !available,
       };
@@ -1157,6 +1171,7 @@ export function doAction(id, opt) {
         if (!state.staff.includes(pid)) return false;
         state.partnerTrust[pid] = clamp((state.partnerTrust[pid] || 0) + 6);
         const p = partnerById(pid);
+        state.staffTalks[pid] = (state.staffTalks[pid] || 0) + 1;
         log('和 ' + (p ? p.nick : '伙伴') + ' 聊了很久，信赖 +6');
       } else {
         return false;
@@ -1191,7 +1206,7 @@ export function doAction(id, opt) {
       const queued = queue.events.findIndex((event) => event.id === ev.id);
       if (queued >= 0) queue.events.splice(queued, 1);
       queue.events.unshift(ev);
-      log('和苏晴度过了一段只属于两人的时间');
+      log('和苏栀心度过了一段只属于两人的时间');
       break;
     }
     case 'market':
@@ -1297,6 +1312,7 @@ export function makeCakes() {
     });
   }
   log('做了 ' + needStock + ' 个蛋糕，自己出了 ' + selfCost + ' 点体力');
+  if (['plain', 'signature'].includes(state.productionResult.product)) state.traditionalCandidate = state.productionResult.product;
   state.plan = {};
   state.productionMini = null;
   state.productionResult = null;
@@ -1307,12 +1323,13 @@ export function makeCakes() {
 
 const PRODUCTION_GAMES = ['mix', 'oven', 'piping', 'fruit'];
 
-export function beginProductionTest() {
+export function beginProductionTest(selectedProduct) {
   if (state.dayPhase !== 'prep' || state.productionMini || !Object.keys(state.plan).length) return false;
-  const product = Object.keys(state.plan).sort((a, b) => state.plan[b] - state.plan[a])[0];
+  const product = Object.keys(state.plan).find((id) => state.plan[id] > 0);
+  const chosen = selectedProduct && state.plan[selectedProduct] > 0 ? selectedProduct : product;
   state.productionMini = {
     type: PRODUCTION_GAMES[Math.floor(Math.random() * PRODUCTION_GAMES.length)],
-    product,
+    product: chosen,
     window: 58 + Math.floor(Math.random() * 20),
     pattern: Math.floor(Math.random() * 3),
   };
@@ -1613,6 +1630,15 @@ export function rollOrders() {
       taken: false,
     });
   }
+  if (state.month >= 5 && !state.customAtM5 && state.orders.length) {
+    const order = state.orders[0];
+    const product = availableProducts.value.find((p) => p.id === 'plain') || availableProducts.value[0];
+    Object.assign(order, {
+      type: '定制', customer: '预约顾客', product: product.id, qty: 1,
+      pay: Math.round(priceOf(product.id) * 1.6 * (1 + deviceValue('packing'))),
+      due: '简洁裱花', blessing: '生日快乐', specialM5: true,
+    });
+  }
 }
 
 export function takeOrder(orderId) {
@@ -1852,7 +1878,7 @@ export function deliverTicket(ticketId) {
   if (ticket.type === '定制') {
     state.customOrders += 1;
     state.customOrderMonths.push(state.month);
-    if (state.month === 5) state.customAtM5 = true;
+    if (ticket.specialM5) state.customAtM5 = true;
   }
   if (ticket.type === '线上') state.onlineOrders += 1;
   if (ticket.type === '节日') state.festivalOrders += 1;
@@ -1900,6 +1926,9 @@ function finishServiceIfDone() {
   if (!service || state.dayPhase !== 'service' || service.current < service.tickets.length) return;
   state.dayPhase = 'closing';
   const delivered = service.tickets.filter((ticket) => ticket.status === 'delivered').length;
+  if (delivered && state.traditionalCandidate && service.tickets.some(t => t.status === 'delivered' && t.product === state.traditionalCandidate)) state.style.tradition += 1;
+  if (delivered === service.tickets.length && !service.unhappy && (state.staffAssignments.picker || state.staffAssignments.packer)) state.style.efficiency += 1;
+  state.traditionalCandidate = null;
   if (delivered) {
     state.reputation = clamp(state.reputation + 0.06);
     state.loyalty = clamp(state.loyalty + 0.1);
@@ -1908,7 +1937,7 @@ function finishServiceIfDone() {
     const sold = state.daySold;
     const left = Object.values(state.shelf).reduce((sum, qty) => sum + qty, 0);
     const customTickets = service.tickets.filter((ticket) => ticket.type === '定制');
-    const success = state.challenge.type === 'stock' ? left / Math.max(1, sold + left) <= 0.1
+    const success = state.challenge.type === 'stock' ? service.tickets.some(t => t.status === 'delivered') && service.tickets.filter(t => t.kind === 'appointment').every(t => t.status === 'delivered') && left / Math.max(1, sold + left) <= 0.1
       : state.challenge.type === 'new' ? (service.challengeNewSold || 0) >= 3
         : customTickets.length > 0 && customTickets.every((ticket) => ticket.status === 'delivered');
     if (success) {
@@ -1954,6 +1983,7 @@ export function closeDay(mode) {
     const rate = m.cashRate > 0 ? m.cashRate + deviceValue('fridge') : 0;
     gain = Math.round(value * rate);
     state.cash += gain;
+    state.monthRev += gain;
     if (m.community) {
       state.style.community += m.community * 0.3;
       // 分享/留伙伴按等级给一点口碑；原来 +1/天，36 个月能白送 100 多点
@@ -1966,7 +1996,7 @@ export function closeDay(mode) {
   state.batches = [];
 
   const report = { day: state.day, rev: state.dayRev, sold: state.daySold, left, gain };
-  state.dailyLedger.unshift({ month: state.month, day: state.day, rev: state.dayRev + gain, cost: state.daySpend, sold: state.daySold, orders: state.doneOrders });
+  state.dailyLedger.unshift({ month: state.month, day: state.day, rev: state.dayRev + gain, cost: state.daySpend, sold: state.daySold, orders: state.service?.tickets.filter(t => t.status === 'delivered').length || 0 });
   state.dailyLedger = state.dailyLedger.slice(0, 40);
 
   state.dayRev = 0;
@@ -2098,10 +2128,11 @@ function endMonth() {
 
   // 第五章的危机月：统计有多少伙伴愿意主动出手
   if (finishedMonth === 29) {
-    const trust = Object.values(state.partnerTrust).filter((x) => x >= 70).length;
-    state.helpers = trust + (state.momBond >= 70 ? 1 : 0);
+    const requirements = { xiaoyu: 'EVT_M11_YUTONG_BOOK', zhiyao: 'EVT_M19_MAIN', kexin: 'EVT_M21_MAIN', qinghe: 'EVT_M25_MAIN' };
+    state.helpers = Object.entries(requirements).filter(([id, event]) => (state.partnerTrust[id] || 0) >= 70 && state.played.includes(event)).length;
   }
 
+  queueStory({ throughMonth: finishedMonth });
   const stageDone = STAGES.find((s) => s.to === finishedMonth && !s.final);
   if (stageDone) {
     const sd = STORY.stages[stageDone.id];
@@ -2128,6 +2159,8 @@ function endMonth() {
 
   if (state.month > 36) {
     state.month = 36;
+    const finale = STORY.find('EVT_M36_MAIN');
+    if (finale && !state.played.includes(finale.id)) pushEvent(finale);
     state.phase = 'ended';
     const key = finalEndingKey();
     state.ending = { ...ENDINGS[key], key };
@@ -2160,7 +2193,7 @@ export function checkStage(stage) {
 
 function finalEndingKey() {
   if (state.acquired) return 'transfer';
-  if (state.storeCount >= 6) return 'national';
+  if (state.storeCount >= 6 && state.shopLevel >= 4 && state.played.includes('EVT_M32_MAIN')) return 'national';
   if (state.storeCount >= 3) return 'regional';
   const s = state.style;
   const top = Object.keys(s).sort((a, b) => s[b] - s[a])[0];
@@ -2168,7 +2201,7 @@ function finalEndingKey() {
     tradition: 'tradition',
     innovation: 'creative',
     community: 'community',
-    efficiency: 'regional',
+    efficiency: 'community',
   };
   return map[top] || 'community';
 }
@@ -2182,16 +2215,18 @@ function pushEvent(ev) {
 }
 
 /** 主线事件：按月推进，条件不满足就继续等 */
-export function queueStory() {
+export function queueStory(options = {}) {
+  if (state.phase !== 'playing') return;
   if (state.tutorialProgress > 0 && !state.played.includes('EVT_TUTORIAL_END')) return;
-  const datePassed = (event) => event.month < state.month || (event.month === state.month && event.day < state.day);
-  const dateAvailable = (event) => datePassed(event) || (!event.afterClose && event.month === state.month && event.day === state.day);
+  const datePassed = (event) => (options.throughMonth == null || event.month <= options.throughMonth) && (event.month < state.month || (event.month === state.month && event.day < state.day));
+  const dateAvailable = (event) => (options.throughMonth == null || event.month <= options.throughMonth) && (datePassed(event) || (!event.afterClose && event.month === state.month && event.day === state.day));
   const due = STORY.events.filter((ev) => {
     if (ev.kind !== 'main') return false;
     if (state.played.includes(ev.id)) return false;
     if (ev.month == null) return false;
     if (!dateAvailable(ev)) return false;
     if (ev.test && !evalTest(ev.test, state)) return false;
+    if (ev.id === 'EVT_M11_YUTONG_BOOK' && ((state.staffTalks.xiaoyu || 0) < 2 || state.month < 11 || (state.month === 11 && state.day < 2))) return false;
     return true;
   });
 
@@ -2261,9 +2296,9 @@ export function sceneAvailability(id) {
   switch (id) {
     case 'school': return { open: false, reason: '高中仅在回忆与主线剧情中出现，不作为日常地图。' };
     case 'home': return { open: state.dayIndex >= 2, reason: '第一天营业结束后，林念才有时间回家整理。' };
-    case 'park': return { open: state.dayIndex >= 2, reason: '完成第一天经营后，苏晴会带你熟悉公园。' };
+    case 'park': return { open: state.dayIndex >= 2, reason: '完成第一天经营后，苏栀心会带你熟悉公园。' };
     case 'river': return { open: (state.sceneVisits.park || 0) > 0 && (state.sqchatMonth > 0 || state.dayIndex >= 3), reason: '先去公园散步，认识通往河岸的小路。' };
-    case 'lab': return { open: state.month >= 3 && state.unlocked.length >= 3, reason: '掌握三款基础配方，并经营到第 3 个月。' };
+    case 'lab': return { open: true, reason: '' };
     case 'staff': return { open: state.staff.length >= 1, reason: '招聘第一位伙伴后开放排班板。' };
     case 'studio': return { open: state.customOrders >= 1, reason: '完成第一份定制订单后，叶星河会邀请你来设计。' };
     case 'cafe': return { open: state.shopLevel >= 2 && state.month >= 6, reason: '店铺达到 Lv2 且进入第 6 个月，秋屿咖啡开放。' };
@@ -2305,11 +2340,11 @@ export function takeTownPhoto(place) {
 }
 
 export const RIVER_EVENTS = [
-  { id: 'walk', title: '河边的第一次散步', detail: '苏晴陪林念沿着水边慢慢走，聊起接手蛋糕店后忙碌的生活。', unlock: () => state.dayIndex >= 3, reward: '苏晴好感与河岸回忆' },
+  { id: 'walk', title: '河边的第一次散步', detail: '苏栀心陪林念沿着水边慢慢走，聊起接手蛋糕店后忙碌的生活。', unlock: () => state.dayIndex >= 3, reward: '苏栀心好感与河岸回忆' },
   { id: 'lost', title: '遗失的物品', detail: '在长椅下发现一枚小小的钥匙扣。循着线索找到失主，是常来林记的小镇居民。', unlock: () => (state.sceneVisits.river || 0) >= 2, reward: '小镇纪念物与人物线索' },
-  { id: 'rain', title: '雨天的小插曲', detail: '约好见面的午后下起雨，林念和苏晴帮陌生人遮住了刚买的甜点。', unlock: () => state.month >= 5, reward: '特殊订单线索' },
+  { id: 'rain', title: '雨天的小插曲', detail: '约好见面的午后下起雨，林念和苏栀心帮陌生人遮住了刚买的甜点。', unlock: () => state.month >= 5, reward: '特殊订单线索' },
   { id: 'festival', title: '河岸灯会', detail: '夜色里亮起一串串小灯，林记的节日甜点为小镇添上了温暖。', unlock: () => state.month >= 6, reward: '灯会纪念与限定照片' },
-  { id: 'bridge', title: '旧桥边的回忆', detail: '苏晴在旧桥边提起那年一起走过的路，林念终于想起了很多珍贵的小事。', unlock: () => state.sqchatMonth >= 4, reward: '苏晴专属回忆' },
+  { id: 'bridge', title: '旧桥边的回忆', detail: '苏栀心在旧桥边提起那年一起走过的路，林念终于想起了很多珍贵的小事。', unlock: () => state.sqchatMonth >= 4, reward: '苏栀心专属回忆' },
 ];
 
 export function exploreRiver(id) {
@@ -2364,6 +2399,7 @@ export function startGame(forcePrologue = false) {
 }
 
 export function finishEvent(ev) {
+  if (state.played.includes(ev.id)) return;
   const ids = ev.ids && ev.ids.length ? ev.ids : [ev.id];
   ids.forEach((id) => {
     if (!state.played.includes(id)) state.played.push(id);
@@ -2375,6 +2411,7 @@ export function finishEvent(ev) {
     if (ids.includes(cg.event) && !state.career.cgs.includes(cg.id)) state.career.cgs.push(cg.id);
   });
   if (ev.storyline === 'mom') {
+    if (ev.id === 'EVT_MOM_M35' && !state.momKeepsakes.includes('手写笔记')) state.momKeepsakes.push('手写笔记');
     state.momBond = clamp(state.momBond + (ev.bondGain || 0));
     if (ev.keepsake && !state.momKeepsakes.includes(ev.keepsake)) state.momKeepsakes.push(ev.keepsake);
   } else if (ev.storyline === 'zhiQiu') {

@@ -1,4 +1,5 @@
 <script setup>
+import { displayText } from './profile';
 import { computed, onMounted, ref, watch } from 'vue';
 import { monthLabel, PARTNERS, STAGES } from './data';
 import {
@@ -265,7 +266,7 @@ watch(
 
 const locationNotices = [
   ['home', '卧室与衣柜开放', '经营一天后，可以回家休息、更换林念的日常服装。', 'home'],
-  ['park', '公园开放', '苏晴提起了小镇公园，空闲时可以去散步、拍照。', 'park'],
+  ['park', '公园开放', '苏栀心提起了小镇公园，空闲时可以去散步、拍照。', 'park'],
   ['river', '河岸开放', '公园尽头的小路通向河边，那里有新的故事。', 'river'],
   ['lab', '实验台开放', '基础配方逐渐熟练，现在可以在后厨研发新口味。', 'kitchen'],
   ['studio', '设计工作室开放', '完成定制订单后，叶星河邀请林念尝试蛋糕与包装设计。', 'studio'],
@@ -339,7 +340,7 @@ onMounted(() => {
         <section class="scene-panel">
           <header class="scene-panel-head">
             <div>
-              <div class="small muted">林记烘焙 · {{ monthLabel(state.month) }}</div>
+              <div class="small muted">{{ displayText('林记烘焙') }} · {{ monthLabel(state.month) }}</div>
               <strong>{{ ({shop:'柜台营业', kitchen:'后厨操作台', partners:'员工排班板', manage:'经营手账', codex:'图鉴与相册', supplier:'食材采购', renovation:'店铺升级', feature:'小镇互动'})[activePanel] || '经营' }}</strong>
             </div>
             <button type="button" class="scene-panel-close" @click="closePanel">✕</button>
@@ -361,7 +362,7 @@ onMounted(() => {
         <section class="scene-panel">
           <header class="scene-panel-head">
             <div>
-              <div class="small muted">林记烘焙 · 新手教程</div>
+              <div class="small muted">{{ displayText('林记烘焙') }} · 新手教程</div>
               <strong>街道练习 · 采购原料</strong>
             </div>
           </header>

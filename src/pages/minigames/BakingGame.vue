@@ -99,7 +99,7 @@ function begin() {
   if (Object.keys(missingIngredients()).length) return message.value = '材料不足，请先到街上的食材铺采购，再来制作。';
   if (planPoints() > capacity.value) return message.value = '今天的产能不足，请降低排产数量。';
   if (!canConsumeRecipe(chosen.value)) return message.value = '请先补齐这款蛋糕所需的材料。';
-  if (!state.productionMini && !beginProductionTest()) return message.value = '请先完成排产后再开始制作。';
+  if (!state.productionMini && !beginProductionTest(chosen.value)) return message.value = '请先完成排产后再开始制作。';
   if (state.productionMini.product !== chosen.value) {
     // 排产包含多个产品时，按主打产品的实际配方闯关。
     chosen.value = state.productionMini.product;

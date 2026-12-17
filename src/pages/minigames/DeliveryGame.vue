@@ -31,7 +31,7 @@ const PACK_DURATION = 3600;
 const DECORATIONS = ['粉色小花', '清爽配色', '简洁裱花'];
 const BLESSINGS = ['生日快乐', '愿你每天都有好心情', '把今天的甜分享给你'];
 const LOOK = {
-  plain: '圆形浅黄色戚风胚，外层抹薄薄的白奶油，顶端只有奶油花。',
+  plain: '圆形浅黄色戚风胚，外层抹薄薄的白奶油，顶端点缀奶油花、蓝莓和草莓。',
   strawberry: '圆形白奶油蛋糕，顶部摆三颗红草莓，侧面能看到草莓果肉夹层。',
   chocolate: '深棕色圆形蛋糕，巧克力奶油抹面，顶上撒细碎的可可巧克力屑。',
   taro: '淡紫色圆蛋糕，夹着芋泥，顶端有焦糖杏仁薄脆。',
@@ -333,6 +333,7 @@ function tick() {
   lastTick = now;
   if (elapsed <= 0) return;
   if (!props.tutorial) advanceServiceTime(elapsed);
+  if (!props.tutorial && current.value?.status === 'ready' && packing.value) { finishPack(); return; }
   if (packing.value && packLoaded.value && !packError.value) {
     packTime.value = Math.min(PACK_DURATION, packTime.value + elapsed * 1000);
     if (packTime.value >= PACK_DURATION && current.value?.status === 'ready') finishPack();

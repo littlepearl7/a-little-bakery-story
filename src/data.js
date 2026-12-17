@@ -36,7 +36,7 @@ export function artStatus(file) {
 export const CHARACTERS = {
   ln: { name: '林念', full: art('ln-full.webp'), face: art('ln-face.webp'), emotions: {} },
   sq: {
-    name: '苏晴',
+    name: '苏栀心',
     full: art('sq-full.webp'),
     face: art('sq-exp-1.webp'),
     emotions: { 开心: 1, 惊喜: 2, 思考: 3, 加油: 4, 好吃: 5, 满足: 6 },
@@ -87,7 +87,7 @@ export const PRODUCTS = [
     desc: '手指饼干浸得刚好，多一秒就散。',
     colors: { sponge: '#D8B98E', cream: '#F3E6D3', accent: '#6B4A34' } },
   { id: 'fig', name: '无花果奶油', month: 10, diff: 12, price: 198, demand: 3,
-    desc: '白奶油，上面摆一层无花果。苏晴喜欢这个。',
+    desc: '白奶油，上面摆一层无花果。苏栀心喜欢这个。',
     colors: { sponge: '#EFDCC0', cream: '#FFFAF4', accent: '#A5587B' } },
   { id: 'seasonal', name: '季节水果蛋糕', month: 12, diff: 18, price: 218, demand: 3,
     desc: '每个月换一次水果。春天莓果，秋天梨和无花果。',
@@ -173,7 +173,7 @@ export const CUSTOMERS = [
     preference: '每次都买原味奶油蛋糕，给小孙子也带一份。',
     stories: [
       '“我家小孙子指定要吃你们家的味道。”张奶奶说，家里三代人的生日蛋糕全是在林记订的。',
-      '她看着林念接过店，也和苏晴一起盼着林记的老味道走出栖云镇。',
+      '她看着林念接过店，也和苏栀心一起盼着林记的老味道走出栖云镇。',
     ],
   },
   {
@@ -350,7 +350,7 @@ export const STAGES = [
     short: {
       key: 'street_lamp', name: '短文结局 · 街角的灯',
       title: '一家小店，一种喜欢的生活',
-      text: '林念发现自己其实很喜欢现在的生活。虽然没有做出惊人的成绩，但熟悉的顾客依然每天来买蛋糕。林暖看着忙碌的女儿，觉得她已经成长了不少。苏晴偶尔来店里，坐在窗边陪她聊天。',
+      text: '林念发现自己其实很喜欢现在的生活。虽然没有做出惊人的成绩，但熟悉的顾客依然每天来买蛋糕。林暖看着忙碌的女儿，觉得她已经成长了不少。苏栀心偶尔来店里，坐在窗边陪她聊天。',
     },
   },
   {
@@ -392,7 +392,7 @@ export const STAGES = [
     short: {
       key: 'qiyun_sign', name: '短文结局 · 栖云镇的招牌',
       title: '没有走向全国，却成为一座小城里不可替代的存在',
-      text: '林记逐渐成为栖云镇非常有名的烘焙店。林念尝试过扩张，但最终发现自己更喜欢现在的经营方式。苏晴拍下店铺最漂亮的照片，说，你已经把这里变成自己喜欢的样子了。',
+      text: '林记逐渐成为栖云镇非常有名的烘焙店。林念尝试过扩张，但最终发现自己更喜欢现在的经营方式。苏栀心拍下店铺最漂亮的照片，说，你已经把这里变成自己喜欢的样子了。',
     },
   },
   {
@@ -443,7 +443,7 @@ export const ENDINGS = {
   },
   transfer: {
     name: '转让', title: '招牌还挂在街口，只是不再由她掌舵',
-    text: '林记的招牌依然会挂在各个城市的街口，经典配方的蛋糕依然每天出炉。苏晴在门口等她，接过她手里的纸箱。',
+    text: '林记的招牌依然会挂在各个城市的街口，经典配方的蛋糕依然每天出炉。苏栀心在门口等她，接过她手里的纸箱。',
   },
 };
 

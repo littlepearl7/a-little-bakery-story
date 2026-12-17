@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { displayText } from '../profile';
 import { art, artStatus } from '../data';
 import { state, actionInfo, doAction, stageInfo, stageProgress, sceneAvailability } from '../store';
 
@@ -49,7 +50,7 @@ const hotspots = computed(() => {
     ],
     street: [
       { id: 'supplier', x: 83, y: 52, text: '食材铺 · 采购', kind: 'panel', value: 'supplier' },
-      { id: 'sq', x: 57, y: 67, text: '找苏晴', kind: 'action', value: 'sqchat' },
+      { id: 'sq', x: 57, y: 67, text: '找苏栀心', kind: 'action', value: 'sqchat' },
       { id: 'bakery', x: 12, y: 52, text: '← 林记', kind: 'scene', value: 'shop' },
       { id: 'park', x: 29, y: 79, text: '公园 →', kind: 'scene', value: 'park' },
       { id: 'home', x: 74, y: 91, text: '回家 →', kind: 'scene', value: 'home' },
@@ -163,14 +164,14 @@ function confirm() {
       <header class="world-heading">
         <div>
           <span class="world-eyebrow">{{ scene === 'shop' ? 'HOME' : 'QIYUN TOWN' }} · 第 {{ state.month }} 月</span>
-          <h1 class="world-title">{{ current.name }}</h1>
-          <div class="world-subtitle">{{ current.sub }}</div>
+          <h1 class="world-title">{{ displayText(current.name) }}</h1>
+          <div class="world-subtitle">{{ displayText(current.sub) }}</div>
         </div>
         <button class="world-compass" type="button" aria-label="打开地点地图" @click="travelOpen = !travelOpen">地图</button>
       </header>
 
       <button v-for="item in hotspots" :key="item.id" class="world-hotspot" :class="{ 'world-hotspot-locked': (item.unlock && !sceneAvailability(item.unlock).open) || (item.kind === 'scene' && !sceneAvailability(item.value).open), 'world-hotspot-guide-target': guideTarget === item.id }" :data-guide-key="guideTarget === item.id ? item.id : undefined" type="button" :style="{ left: item.x + '%', top: item.y + '%', transform: item.x > 80 ? 'translate(-100%,-50%)' : item.x < 15 ? 'translate(0,-50%)' : 'translate(-50%,-50%)' }" @click="activate(item)">
-        {{ (item.unlock && !sceneAvailability(item.unlock).open) || (item.kind === 'scene' && !sceneAvailability(item.value).open) ? '🔒 ' : '' }}{{ item.text }}
+        {{ (item.unlock && !sceneAvailability(item.unlock).open) || (item.kind === 'scene' && !sceneAvailability(item.value).open) ? '🔒 ' : '' }}{{ displayText(item.text) }}
       </button>
 
       <div class="world-status">

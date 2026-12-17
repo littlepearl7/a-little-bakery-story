@@ -195,7 +195,7 @@ export function sceneKey(text) {
 const SPRITE_DEF = {
   林念: { in: 'ln-sprite-in.webp', out: 'ln-sprite-out.webp', face: 'ln-face.webp' },
   沈知秋: { in: 'zhiqiu-sprite-in.webp', out: 'zhiqiu-sprite-out.webp', face: 'zhiqiu-face.webp' },
-  苏晴: { in: 'sq-sprite-in.webp', out: 'sq-sprite-out.webp', face: 'sq-face.webp' },
+  苏栀心: { in: 'sq-sprite-out.webp', out: 'sq-sprite-out.webp', face: 'sq-face.webp' },
   林暖: { in: 'nu-sprite-in.webp', out: 'nu-sprite-out.webp', face: 'nu-face.webp' },
   周雨桐: { in: 'xy-sprite-in.webp', out: 'xy-sprite-out.webp', face: 'xy-face.webp' },
   许知遥: { in: 'zy-sprite-in.webp', out: 'zy-sprite-out.webp', face: 'zy-face.webp' },
