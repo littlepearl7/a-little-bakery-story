@@ -203,6 +203,7 @@ const SPRITE_DEF = {
   叶星河: { in: 'xh-sprite-in.webp', out: 'xh-sprite-out.webp', face: 'xh-face.webp' },
   张奶奶: { in: 'regular-granny-zhang.webp', out: 'regular-granny-zhang.webp', face: '' },
   陈叔: { in: 'regular-uncle-chen.webp', out: 'regular-uncle-chen.webp', face: '' },
+  张姨: { in: 'regular-uncle-chen.webp', out: 'regular-uncle-chen.webp', face: '' },
   小满: { in: 'regular-xiaoman.webp', out: 'regular-xiaoman.webp', face: '' },
 };
 
@@ -288,7 +289,7 @@ export const CG = {
   flagship: { img: 'cg-flagship.webp', name: '旗舰店方案' },
   album: { img: 'cg-album.webp', name: '三年相册' },
   finale: { img: 'cg-finale.webp', name: '三周年合影' },
-  group: { img: 'cg-finale.webp', name: '我们都在这里' },
+  group: { img: 'cg-group-three-year.webp', name: '我们都在这里' },
   'regular-granny-m17': { img: 'cg-customer-granny-reading.webp', name: '没有取消的聚会' },
   'regular-uncle-m24': { img: 'cg-customer-uncle-workshop.webp', name: '市集的准备' },
   'regular-xiaoman-m10': { img: 'cg-customer-xiaoman-firstdesign.webp', name: '失败的作品' },

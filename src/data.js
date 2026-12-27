@@ -178,7 +178,7 @@ export const CUSTOMERS = [
   },
   {
     id: 'zhang',
-    name: '陈叔',
+    name: '张姨',
     month: 28,
     day: 4,
     product: 'signature',

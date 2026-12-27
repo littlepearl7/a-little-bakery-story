@@ -1882,7 +1882,7 @@ export function deliverTicket(ticketId) {
   }
   if (ticket.type === '线上') state.onlineOrders += 1;
   if (ticket.type === '节日') state.festivalOrders += 1;
-  if (ticket.customer === '张奶奶' || ticket.customer === '陈叔') recordCustomerPurchases({ [ticket.product]: ticket.qty });
+  if (ticket.customer === '张奶奶' || ticket.customer === '张姨' || ticket.customer === '陈叔') recordCustomerPurchases({ [ticket.product]: ticket.qty });
   state.loyalty = clamp(state.loyalty + 0.15);
   state.popularity = clamp(state.popularity + 0.02);
   ticket.revenue = revenue;
